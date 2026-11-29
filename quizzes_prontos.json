@@ -62,5 +62,45 @@
   "descricao": "10 perguntas sobre o Sistema Solar: o Sol, planetas rochosos e gasosos, rotação e translação, Plutão como planeta anão e o cinturão de asteroides. Com a explicação de cada resposta.",
   "arquivo": "quizzes/quiz_7ce054cf4f.html",
   "publicado": "2026-11-22"
+ },
+ {
+  "slug": "bom-samaritano-lucas-10",
+  "publico": "ebd",
+  "titulo": "Parábola do Bom Samaritano (Lucas 10:25-37)",
+  "descricao": "10 perguntas sobre a Parábola do Bom Samaritano: a pergunta do intérprete da lei, o sacerdote e o levita, o cuidado do samaritano e o ensino sobre quem é o próximo. Com explicação e referência bíblica em cada resposta.",
+  "arquivo": "quizzes/quiz_023f32d46f.html",
+  "publicado": "2026-11-29"
+ },
+ {
+  "slug": "lei-9784-processo-administrativo",
+  "publico": "concursos",
+  "titulo": "Lei 9.784/99 – processo administrativo federal",
+  "descricao": "Simulado com 10 questões sobre a Lei 9.784/99: princípios, delegação, impedimento, contagem de prazos, recurso administrativo, reformatio in pejus e prazo de anulação. Gabarito comentado com o artigo de cada resposta.",
+  "arquivo": "quizzes/quiz_c6bc88e8e9.html",
+  "publicado": "2026-11-29"
+ },
+ {
+  "slug": "atos-administrativos-concursos",
+  "publico": "concursos",
+  "titulo": "Atos administrativos – atributos, elementos e espécies",
+  "descricao": "10 questões de Direito Administrativo sobre atos administrativos: elementos, convalidação, autoexecutoriedade, imperatividade, motivo e motivação, licença e autorização, desvio de finalidade e motivos determinantes.",
+  "arquivo": "quizzes/quiz_d813145e9c.html",
+  "publicado": "2026-11-29"
+ },
+ {
+  "slug": "sistema-digestorio-5-ano",
+  "publico": "escola",
+  "titulo": "Sistema digestório – Ciências, 5º ano",
+  "descricao": "10 perguntas sobre o sistema digestório: boca, bolo alimentar, movimentos peristálticos, suco gástrico, intestinos e a função do fígado. Com a explicação de cada resposta.",
+  "arquivo": "quizzes/quiz_dc80f2e783.html",
+  "publicado": "2026-11-29"
+ },
+ {
+  "slug": "substantivos-adjetivos-4-ano",
+  "publico": "escola",
+  "titulo": "Substantivos e adjetivos – Língua Portuguesa, 4º ano",
+  "descricao": "10 perguntas sobre substantivos e adjetivos: próprio e comum, coletivo, derivado, adjetivo pátrio e concordância. Com a explicação de cada resposta.",
+  "arquivo": "quizzes/quiz_aa6f29e342.html",
+  "publicado": "2026-11-29"
  }
 ]
