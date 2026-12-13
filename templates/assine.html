@@ -238,7 +238,7 @@
         const abrir = document.getElementById('abrir-teste');
         const fechar = document.getElementById('fechar-teste');
         const anual = document.querySelector('.gratis');   // fim do mini-quiz: destaca o teste grátis
-        const ENDERECO = '{{ url_for('demo', destino='assine', v=versao_video, publico=('concursos' if concursos else None)) }}';
+        const ENDERECO = {{ url_for('demo', destino='assine', v=versao_video, publico=('concursos' if concursos else None)) | tojson }};
 
         function abrirTeste() {
             if (!quiz.src) {
@@ -274,7 +274,7 @@
         const tela = document.querySelector('.tela');
         const quadro = document.getElementById('video-quiz');
         const parado = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const carregar = () => { quadro.src = '{{ url_for('demo_video', v=versao_video, publico=('concursos' if concursos else None)) }}' + (parado ? '&parado=1' : ''); };
+        const carregar = () => { quadro.src = {{ url_for('demo_video', v=versao_video, publico=('concursos' if concursos else None)) | tojson }} + (parado ? '&parado=1' : ''); };
         // o "vídeo" só começa depois que a página já apareceu, para não atrasar a abertura
         if (document.readyState === 'complete') setTimeout(carregar, 150);
         else window.addEventListener('load', () => setTimeout(carregar, 150), { once: true });
