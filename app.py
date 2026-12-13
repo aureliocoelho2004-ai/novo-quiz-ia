@@ -958,7 +958,7 @@ def registrar_origem():
     guardada = origem_valida(request.cookies.get(COOKIE_ORIGEM))
     if pedida and pedida != guardada:
         g.nova_origem = pedida
-    elif not pedida and not guardada and request.endpoint in ("assine", "cadastro"):
+    elif not pedida and not guardada and request.endpoint in ("assine", "concursos", "cadastro"):
         g.nova_origem = origem_atual()           # chegou sem link marcado (ex.: botões do quizzify.com.br → "site")
     if g.get("nova_origem"):
         _em_segundo_plano(somar_metricas, g.nova_origem, visitantes=1)
@@ -2399,13 +2399,43 @@ QUIZ_DEMO = [
 ]
 
 
+# Versão "lei seca" do mini-quiz e do vídeo, para a landing /concursos (anúncios para concurseiros).
+QUIZ_DEMO_CONCURSOS = [
+    {"pergunta": "Pelo art. 1º da CF/88, qual destes é um FUNDAMENTO da República Federativa do Brasil?",
+     "opcoes": ["Erradicar a pobreza", "Dignidade da pessoa humana", "Independência nacional",
+                "Garantir o desenvolvimento nacional"], "correta": 1,
+     "explicacao": "Art. 1º, III. Erradicar a pobreza e garantir o desenvolvimento nacional são objetivos (art. 3º); "
+                   "independência nacional é princípio das relações internacionais (art. 4º, I)."},
+    {"pergunta": "Qual princípio NÃO está expresso no caput do art. 37 da CF/88?",
+     "opcoes": ["Legalidade", "Eficiência", "Razoabilidade", "Publicidade"], "correta": 2,
+     "explicacao": "O caput do art. 37 traz legalidade, impessoalidade, moralidade, publicidade e eficiência (LIMPE). "
+                   "A razoabilidade não está no caput."},
+    {"pergunta": "Pelo art. 14, § 1º, da CF/88, o voto é FACULTATIVO para:",
+     "opcoes": ["Maiores de 65 anos", "Maiores de 70 anos", "Servidores públicos", "Maiores de 18 e menores de 21 anos"],
+     "correta": 1,
+     "explicacao": "Art. 14, § 1º, II: o voto é facultativo para os analfabetos, os maiores de 70 anos e os maiores "
+                   "de 16 e menores de 18 anos."},
+    {"pergunta": "Pelo art. 5º, XI, da CF/88, sem o consentimento do morador, a entrada na casa por determinação "
+                 "judicial pode ocorrer:",
+     "opcoes": ["A qualquer hora", "Somente durante o dia", "Somente à noite", "Nunca"], "correta": 1,
+     "explicacao": "Art. 5º, XI: a casa é asilo inviolável; sem consentimento, só se entra em flagrante delito, "
+                   "desastre, para prestar socorro ou, durante o dia, por determinação judicial."},
+    {"pergunta": "Pelo art. 5º, LXXIII, da CF/88, quem é parte legítima para propor ação popular?",
+     "opcoes": ["Qualquer cidadão", "Apenas o Ministério Público", "Apenas partidos políticos",
+                "Qualquer pessoa jurídica"], "correta": 0,
+     "explicacao": "Art. 5º, LXXIII: qualquer cidadão é parte legítima para propor ação popular."},
+]
+
+
 @app.get("/demo")
 def demo():
-    itens = [{"id": i, **q} for i, q in enumerate(QUIZ_DEMO)]
-    # Na landing /assine o botão final fecha o teste e destaca os planos da própria tela;
+    concursos = request.args.get("publico") == "concursos"
+    itens = [{"id": i, **q} for i, q in enumerate(QUIZ_DEMO_CONCURSOS if concursos else QUIZ_DEMO)]
+    # Na landing /assine (ou /concursos) o botão final fecha o teste e destaca os planos da própria tela;
     # na landing principal leva à seção de preços.
     na_assine = request.args.get("destino") == "assine"
-    resposta = Response(render_template("quiz.html", titulo="Mini-quiz ENEM", professor="", itens=itens,
+    resposta = Response(render_template("quiz.html", titulo="Mini-quiz: lei seca (CF/88)" if concursos else "Mini-quiz ENEM",
+                                        professor="", itens=itens,
                                         cta_link=url_for("assine") if na_assine else LANDING_URL + "/#precos",
                                         cta_avisar=na_assine))
     resposta.headers["Cache-Control"] = "public, max-age=600"
@@ -2421,6 +2451,15 @@ QUIZ_VIDEO = [
      "explicacao": "15% de 80 é 12. Então 80 − 12 = R$ 68,00."},
 ]
 
+QUIZ_VIDEO_CONCURSOS = [
+    {"pergunta": "Qual princípio NÃO está no caput do art. 37 da CF/88?",
+     "opcoes": ["Legalidade", "Eficiência", "Razoabilidade", "Publicidade"], "correta": 2,
+     "explicacao": "O caput traz LIMPE: legalidade, impessoalidade, moralidade, publicidade e eficiência."},
+    {"pergunta": "Art. 5º, XI: por ordem judicial, sem consentimento, entra-se na casa:",
+     "opcoes": ["A qualquer hora", "Somente durante o dia", "Somente à noite", "Nunca"], "correta": 1,
+     "explicacao": "Por determinação judicial, só durante o dia (art. 5º, XI)."},
+]
+
 
 # Muda sempre que o quiz ou o "vídeo" mudam: o navegador não reaproveita uma versão antiga.
 VERSAO_VIDEO = hashlib.sha256(b"".join(
@@ -2431,8 +2470,10 @@ VERSAO_VIDEO = hashlib.sha256(b"".join(
 @app.get("/demo/video")
 def demo_video():
     """O quiz real jogando sozinho, em loop, dentro do celular da landing /assine."""
-    itens = [{"id": i, **q} for i, q in enumerate(QUIZ_VIDEO)]
-    resposta = Response(render_template("quiz.html", titulo="Revisão para a prova", professor="Ana",
+    concursos = request.args.get("publico") == "concursos"
+    itens = [{"id": i, **q} for i, q in enumerate(QUIZ_VIDEO_CONCURSOS if concursos else QUIZ_VIDEO)]
+    resposta = Response(render_template("quiz.html", titulo="Revisão: lei seca" if concursos else "Revisão para a prova",
+                                        professor="" if concursos else "Ana",
                                         itens=itens, autoplay=not request.args.get("parado")))
     resposta.headers["Cache-Control"] = "public, max-age=600"
     return resposta
@@ -2472,6 +2513,18 @@ def assine():
                                         versao_video=VERSAO_VIDEO, url_canonica=url_publica("assine"),
                                         dados_estruturados=dados_estruturados(),
                                         cota=TESTE_GRATIS_QUIZZES, horas=TESTE_GRATIS_HORAS))
+    resposta.headers["Cache-Control"] = "public, max-age=600"
+    return resposta
+
+
+@app.get("/concursos")
+def concursos():
+    """Landing /assine com texto e exemplo para concurseiros (lei seca). Mesmos planos e mesmo teste grátis."""
+    economia = PLANOS["mensal"]["centavos"] * 12 - PLANOS["anual"]["centavos"]
+    resposta = Response(render_template("assine.html", planos=PLANOS, economia=economia,
+                                        versao_video=VERSAO_VIDEO, url_canonica=url_publica("concursos"),
+                                        dados_estruturados=dados_estruturados(),
+                                        cota=TESTE_GRATIS_QUIZZES, horas=TESTE_GRATIS_HORAS, publico="concursos"))
     resposta.headers["Cache-Control"] = "public, max-age=600"
     return resposta
 

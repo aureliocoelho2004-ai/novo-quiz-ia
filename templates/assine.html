@@ -1,18 +1,19 @@
 {%- set anual = planos.anual -%}
 {%- set mensal = planos.mensal -%}
+{%- set concursos = (publico | default('')) == 'concursos' -%}
 {%- macro reais(c) -%}{{ '%.2f' | format(c / 100) | replace('.', ',') | replace(',00', '') }}{%- endmacro -%}
 <!DOCTYPE html>
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>Quizzify: seu material vira quiz em segundos</title>
+<title>{% if concursos %}Quizzify para concursos: lei seca e apostila viram questões{% else %}Quizzify: seu material vira quiz em segundos{% endif %}</title>
 <link rel="canonical" href="{{ url_canonica }}">
 <meta property="og:url" content="{{ url_canonica }}">
 <meta property="og:type" content="website">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Quizzify: envie PDF, Word, PowerPoint ou foto do caderno e a IA cria quizzes e flashcards prontos. Plano anual por R$ {{ reais(anual.centavos) }} ou mensal por R$ {{ reais(mensal.centavos) }}.">
-<meta property="og:title" content="Quizzify: seu material vira quiz em segundos">
+<meta property="og:title" content="{% if concursos %}Quizzify para concursos: lei seca e apostila viram questões{% else %}Quizzify: seu material vira quiz em segundos{% endif %}">
 <meta property="og:description" content="PDF, Word, PowerPoint ou foto do caderno viram quizzes e flashcards com IA.">
 <meta property="og:image" content="{{ url_for('static', filename='img/og-quizzify.png', _external=True) }}">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
@@ -188,6 +189,15 @@
     </figure>
 
     <main class="texto">
+        {% if concursos %}
+        <h1>Sua lei seca vira questão em segundos.</h1>
+        <p class="sub">Envie o PDF da apostila, o artigo de lei, o seu resumo ou a foto do caderno. A IA cria as
+            questões com explicação em menos de 1 minuto. Errou? Refaça só as erradas.</p>
+        <ul class="fatos">
+            <li>Explicação de cada resposta, com o artigo e o inciso</li>
+            <li>Revise no celular: no ônibus, na fila, no intervalo</li>
+        </ul>
+        {% else %}
         <h1>Seu material vira quiz em segundos.</h1>
         <p class="sub">Envie PDF, Word, PowerPoint ou a foto do caderno. A IA cria quizzes e flashcards
             prontos para aplicar com os alunos ou estudar em casa.</p>
@@ -195,6 +205,7 @@
             <li>Link para o aluno responder no celular</li>
             <li>Correção na hora, com a explicação de cada resposta</li>
         </ul>
+        {% endif %}
         <a class="gratis" href="{{ url_for('cadastro', teste=1) }}">🎁 Começar grátis
             <small>{{ cota }} quizzes em {{ horas | duracao }} · sem cartão</small></a>
         <div class="planos">
@@ -227,7 +238,7 @@
         const abrir = document.getElementById('abrir-teste');
         const fechar = document.getElementById('fechar-teste');
         const anual = document.querySelector('.gratis');   // fim do mini-quiz: destaca o teste grátis
-        const ENDERECO = '{{ url_for('demo', destino='assine', v=versao_video) }}';
+        const ENDERECO = '{{ url_for('demo', destino='assine', v=versao_video, publico=('concursos' if concursos else None)) }}';
 
         function abrirTeste() {
             if (!quiz.src) {
@@ -263,7 +274,7 @@
         const tela = document.querySelector('.tela');
         const quadro = document.getElementById('video-quiz');
         const parado = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const carregar = () => { quadro.src = '{{ url_for('demo_video', v=versao_video) }}' + (parado ? '&parado=1' : ''); };
+        const carregar = () => { quadro.src = '{{ url_for('demo_video', v=versao_video, publico=('concursos' if concursos else None)) }}' + (parado ? '&parado=1' : ''); };
         // o "vídeo" só começa depois que a página já apareceu, para não atrasar a abertura
         if (document.readyState === 'complete') setTimeout(carregar, 150);
         else window.addEventListener('load', () => setTimeout(carregar, 150), { once: true });
