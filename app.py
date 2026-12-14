@@ -2811,6 +2811,9 @@ def gerar():
         if not do_seminario:
             return jsonify(erro="O material do Seminário Canaã expirou. Abra o Quizzify de novo pela plataforma."), 400
         material, prefixo, tema = do_seminario["texto"], "", None
+        # Sent by the platform's administrator: no daily limit for this material.
+        if do_seminario.get("ilimitado"):
+            sem_limite = True
     if not arquivos and not material:
         return jsonify(erro="Envie um arquivo ou foto, ou digite um tema (ex.: Atos 2, Art. 5º da Constituição)."), 400
     if tema and titulo == "Desafio de Conhecimento":
@@ -2964,7 +2967,7 @@ def integracao_seminario():
     try:
         bucket_firebase().blob(f"seminario/{material_id}.json").upload_from_string(
             json.dumps({"usuario": email, "titulo": titulo, "professor": nome, "texto": texto, "fontes": fontes,
-                        "criado_em": time.time()}, ensure_ascii=False), content_type="application/json")
+                        "criado_em": time.time(), "ilimitado": bool(dados.get("ilimitado"))}, ensure_ascii=False), content_type="application/json")
     except Exception:
         log.exception("Falha ao guardar material do seminário")
         return jsonify(erro="Serviço temporariamente indisponível."), 503
