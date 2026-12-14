@@ -17,19 +17,29 @@
         </label>
     </div>
 
+    {% if seminario %}
+    <div class="rounded-xl border border-lima/60 bg-slate-900 p-3 space-y-1">
+        <p class="text-sm font-semibold text-lima">📚 Material do Seminário Canaã</p>
+        <p class="text-sm text-slate-200">{{ seminario.titulo }}</p>
+        {% if seminario.fontes %}<p class="text-xs text-slate-400">{{ seminario.fontes | join(' · ') }}</p>{% endif %}
+        <p class="text-xs text-slate-400">O quiz ou os flashcards serão feitos só com este material. Não precisa enviar arquivo.</p>
+        <input type="hidden" name="material_seminario" value="{{ seminario.id }}">
+    </div>
+    {% endif %}
+
     <div>
         <label for="titulo" class="block text-sm font-medium mb-2 text-slate-300">Título</label>
-        <input id="titulo" name="titulo" type="text" maxlength="120" value="Desafio de Conhecimento"
+        <input id="titulo" name="titulo" type="text" maxlength="120" value="{{ seminario.titulo if seminario else 'Desafio de Conhecimento' }}"
                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white focus:outline-none focus:border-lima">
     </div>
 
     <div>
         <label for="professor" class="block text-sm font-medium mb-2 text-slate-300">Professor(a) / Responsável (opcional)</label>
-        <input id="professor" name="professor" type="text" maxlength="80"
+        <input id="professor" name="professor" type="text" maxlength="80"{% if seminario and seminario.professor %} value="{{ seminario.professor }}"{% endif %}
                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white focus:outline-none focus:border-lima">
     </div>
 
-    <div>
+    <div{% if seminario %} class="hidden"{% endif %}>
         <label for="arquivos" class="block text-sm font-medium mb-2 text-slate-300">
             Arquivos ou fotos (PDF, Word, PowerPoint: até {{ max_arquivos }} · só fotos: até {{ max_imagens }})
         </label>
@@ -39,7 +49,7 @@
         <p id="contador-arquivos" class="text-xs text-slate-400 mt-2">Nenhum arquivo selecionado (até {{ max_arquivos }} arquivos ou {{ max_imagens }} fotos)</p>
     </div>
 
-    <div>
+    <div{% if seminario %} class="hidden"{% endif %}>
         <label for="tema" class="block text-sm font-medium mb-2 text-slate-300">Sem arquivo? Digite um tema</label>
         <input id="tema" name="tema" type="text" maxlength="200" autocomplete="off" placeholder="Ex.: Atos 2, Art. 5º da CF, Ciclo da água"
                class="w-full bg-slate-900 border border-slate-700 rounded-xl p-3 text-white focus:outline-none focus:border-lima">

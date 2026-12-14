@@ -68,7 +68,8 @@
         evento.preventDefault();
         const arquivos = [...inputArquivos.files];
         const tema = (form.querySelector('#tema')?.value || '').trim();
-        if (arquivos.length === 0 && tema.length < 3) return mostrarStatus('Escolha um arquivo ou foto, ou digite um tema.', 'text-red-400');
+        const doSeminario = !!form.querySelector('[name="material_seminario"]');
+        if (arquivos.length === 0 && tema.length < 3 && !doSeminario) return mostrarStatus('Escolha um arquivo ou foto, ou digite um tema.', 'text-red-400');
         if (arquivos.length > limiteDe(arquivos)) return mostrarStatus(`Envie no máximo ${MAX_ARQUIVOS} arquivos, ou até ${MAX_IMAGENS} fotos.`, 'text-red-400');
 
         btnGerar.disabled = true;
@@ -84,7 +85,7 @@
             const dados = new FormData(form);
             processados.forEach((f) => dados.append('arquivos', f, f.name));
 
-            mostrarStatus(arquivos.length ? '🤖 A IA está lendo o material e criando o conteúdo... (pode levar até 1 minuto)' : '🤖 A IA está criando as questões sobre o tema... (pode levar até 1 minuto)');
+            mostrarStatus((arquivos.length || doSeminario) ? '🤖 A IA está lendo o material e criando o conteúdo... (pode levar até 1 minuto)' : '🤖 A IA está criando as questões sobre o tema... (pode levar até 1 minuto)');
             const resposta = await fetch('/api/gerar', { method: 'POST', body: dados });
             if (resposta.status === 401) {
                 window.location.href = '/login';

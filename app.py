@@ -356,8 +356,9 @@ def entrar_na_sessao(nome, conta):
 
 
 def assinatura_ativa(conta):
-    """Contas de assinante só funcionam com pagamento em dia; as outras sempre."""
-    return not conta.get("assinante") or conta.get("pago_ate", 0) > time.time()
+    """Contas de assinante só funcionam com pagamento em dia; as outras sempre.
+    Professores do Seminário Canaã (cortesia) usam sem pagar."""
+    return bool(conta.get("cortesia")) or not conta.get("assinante") or conta.get("pago_ate", 0) > time.time()
 
 
 def atualizar_sessao_assinatura(conta):
@@ -2308,8 +2309,14 @@ def entrar_navegador(token):
 @app.get("/")
 @login_obrigatorio
 def index():
+    seminario = None
+    if request.args.get("material"):
+        seminario = material_seminario(request.args["material"], session["usuario"])
+        if seminario:
+            seminario = {"id": request.args["material"], "titulo": seminario["titulo"], "professor": seminario.get("professor", ""),
+                         "caracteres": len(seminario["texto"]), "fontes": seminario.get("fontes", [])}
     return render_template("index.html", max_arquivos=MAX_ARQUIVOS, max_imagens=MAX_IMAGENS, max_mb=MAX_TOTAL_MB,
-                           min_itens=MIN_ITENS, max_itens=MAX_ITENS,
+                           min_itens=MIN_ITENS, max_itens=MAX_ITENS, seminario=seminario,
                            recentes=listar_historico(session["usuario"])[:5])
 
 
@@ -2776,6 +2783,8 @@ def gerar():
         return jsonify(erro="A sua assinatura não está ativa. Renove para continuar."), 402
     sem_limite = bool(conta.get("admin"))
     limite = LIMITE_TESTE if conta.get("expira_em") else LIMITE_DIARIO
+    if conta.get("cortesia") and not (conta.get("assinante") and conta.get("pago_ate", 0) > time.time()):
+        limite = LIMITE_CORTESIA
     if conta.get("teste_cota") is not None and conta.get("expira_em") and conta.get("teste_usados", 0) >= conta["teste_cota"]:
         if tem_oferta_primeiro_mes(conta):
             return jsonify(erro=f"Seus {conta['teste_cota']} quizzes grátis acabaram. Continue com o 1º mês por "
@@ -2797,6 +2806,11 @@ def gerar():
     if tipo not in ("quiz", "flashcards"):
         return jsonify(erro="Tipo inválido."), 400
     material, prefixo, tema = (None, "", None) if arquivos else material_sem_arquivo(request.form)
+    if not arquivos and request.form.get("material_seminario"):
+        do_seminario = material_seminario(request.form["material_seminario"], usuario)
+        if not do_seminario:
+            return jsonify(erro="O material do Seminário Canaã expirou. Abra o Quizzify de novo pela plataforma."), 400
+        material, prefixo, tema = do_seminario["texto"], "", None
     if not arquivos and not material:
         return jsonify(erro="Envie um arquivo ou foto, ou digite um tema (ex.: Atos 2, Art. 5º da Constituição)."), 400
     if tema and titulo == "Desafio de Conhecimento":
@@ -2876,6 +2890,101 @@ def gerar():
         return jsonify(html=conteudo_html, link=link, total=len(itens),
                        nome_arquivo=f"{nome_seguro(titulo)}.html",
                        item=item and {**item, "data": data_hora(item["criado_em"])})
+
+
+# --------------------------------------------------------------------------- #
+# Integração com a plataforma do Seminário Canaã: o servidor da plataforma envia
+# o material da disciplina e o e-mail do professor (com uma chave secreta
+# compartilhada); o Quizzify guarda o material, cria ou reaproveita a conta do
+# professor com cortesia e devolve um link de entrada que vale uma vez, por 10 min.
+# --------------------------------------------------------------------------- #
+LIMITE_CORTESIA = int(os.environ.get("LIMITE_CORTESIA", 15))        # conteúdos por dia, professores do seminário
+VALIDADE_LINK_SEMINARIO = 600
+VALIDADE_MATERIAL_SEMINARIO = 7 * DIA
+MAX_TEXTO_SEMINARIO = 30000
+ID_MATERIAL = re.compile(r"[a-f0-9]{24}")
+
+
+def _assinador_seminario():
+    return URLSafeTimedSerializer(app.secret_key, salt="seminario-entrar")
+
+
+def material_seminario(material_id, usuario):
+    """O material enviado pela plataforma, se é deste usuário e não expirou."""
+    if not ID_MATERIAL.fullmatch(material_id or ""):
+        return None
+    try:
+        blob = bucket_firebase().get_blob(f"seminario/{material_id}.json")
+        dados = json.loads(blob.download_as_bytes()) if blob else None
+    except Exception:
+        log.exception("Falha ao ler material do seminário %s", material_id)
+        return None
+    if not dados or dados.get("usuario") != usuario or time.time() - dados.get("criado_em", 0) > VALIDADE_MATERIAL_SEMINARIO:
+        return None
+    return dados
+
+
+@app.post("/integracao/seminario")
+def integracao_seminario():
+    esperado = os.environ.get("SEMINARIO_TOKEN", "")
+    recebido = request.headers.get("X-Seminario-Token", "")
+    if len(esperado) < 24 or not hmac.compare_digest(esperado.encode(), recebido.encode()):
+        return jsonify(erro="Não autorizado."), 401
+    dados = request.get_json(silent=True) or {}
+    email = (dados.get("email") or "").strip().lower()
+    nome = re.sub(r"\s+", " ", str(dados.get("nome") or "")).strip()[:80]
+    titulo = re.sub(r"\s+", " ", str(dados.get("titulo") or "")).strip()[:120] or "Desafio de Conhecimento"
+    texto = str(dados.get("texto") or "").strip()[:MAX_TEXTO_SEMINARIO]
+    fontes = [str(f)[:200] for f in (dados.get("fontes") or [])][:20]
+    if not EMAIL_VALIDO.fullmatch(email) or len(email) > 120:
+        return jsonify(erro="E-mail inválido."), 400
+    if len(texto) < MIN_TEXTO_COLADO:
+        return jsonify(erro="Material curto demais."), 400
+
+    def garantir(usuarios):
+        conta = usuarios.get(email)
+        if conta is None:
+            usuarios[email] = {"senha": generate_password_hash(os.urandom(24).hex()), "admin": False, "trocar_senha": False,
+                               "criado_em": time.time(), "origem": "seminario-canaa", "email": email,
+                               "cortesia": "seminario-canaa", "nome": nome}
+            return usuarios[email]
+        if conta.get("cortesia") == "seminario-canaa" and not conta.get("expira_em"):
+            return False                    # já é cortesia: nada a gravar
+        conta["cortesia"] = "seminario-canaa"
+        conta.pop("expira_em", None)        # teste grátis em andamento vira cortesia sem prazo
+        return conta
+
+    try:
+        alterar_usuarios(garantir)
+    except Exception:
+        log.exception("Falha ao preparar a conta do seminário para %s", email)
+        return jsonify(erro="Serviço temporariamente indisponível."), 503
+
+    material_id = uuid.uuid4().hex[:24]
+    try:
+        bucket_firebase().blob(f"seminario/{material_id}.json").upload_from_string(
+            json.dumps({"usuario": email, "titulo": titulo, "professor": nome, "texto": texto, "fontes": fontes,
+                        "criado_em": time.time()}, ensure_ascii=False), content_type="application/json")
+    except Exception:
+        log.exception("Falha ao guardar material do seminário")
+        return jsonify(erro="Serviço temporariamente indisponível."), 503
+    token = _assinador_seminario().dumps({"u": email, "m": material_id})
+    return jsonify(url=f"{URL_APP}/seminario/entrar/{token}")
+
+
+@app.get("/seminario/entrar/<token>")
+def entrar_seminario(token):
+    try:
+        dados = _assinador_seminario().loads(token, max_age=VALIDADE_LINK_SEMINARIO)
+    except (BadSignature, SignatureExpired):
+        flash("Este link expirou. Volte à plataforma do Seminário Canaã e abra o Quizzify de novo.", "erro")
+        return redirect(url_for("login"))
+    nome = dados.get("u", "")
+    conta = carregar_usuarios().get(nome)
+    if not conta:
+        return redirect(url_for("login"))
+    entrar_na_sessao(nome, conta)
+    return redirect(url_for("index", material=dados.get("m")))
 
 
 # --------------------------------------------------------------------------- #
@@ -3085,6 +3194,11 @@ def api_experimentar():
                                cadastrar=True), 429
         arquivos = [a for a in request.files.getlist("arquivos") if a and a.filename]
         material, prefixo, tema = (None, "", None) if arquivos else material_sem_arquivo(request.form)
+    if not arquivos and request.form.get("material_seminario"):
+        do_seminario = material_seminario(request.form["material_seminario"], usuario)
+        if not do_seminario:
+            return jsonify(erro="O material do Seminário Canaã expirou. Abra o Quizzify de novo pela plataforma."), 400
+        material, prefixo, tema = do_seminario["texto"], "", None
         if not arquivos and not material:
             return jsonify(erro="Envie um arquivo ou foto, ou digite um tema."), 400
         if len(arquivos) > limite_arquivos(arquivos):

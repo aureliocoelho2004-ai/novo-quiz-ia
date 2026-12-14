@@ -37,6 +37,8 @@ static/js/main.js       # upload, compressão de imagens no navegador, download 
 | `EMAIL_REMETENTE` | Remetente verificado no Brevo, ex.: `contato@quizzify.com.br` |
 | `EMAIL_REMETENTE_NOME` | (opcional) nome do remetente; padrão `Quizify` |
 | `LEMBRETES_TOKEN` | Segredo da rota `/tarefas/lembretes` (texto aleatório) |
+| `SEMINARIO_TOKEN` | Chave secreta compartilhada com a plataforma do Seminário Canaã (texto aleatório, mínimo 24 caracteres; a mesma vai em `QUIZZIFY_TOKEN` na plataforma). Sem ela, a integração fica desligada |
+| `LIMITE_CORTESIA` | (opcional) conteúdos por dia para professores do seminário (cortesia); padrão 15 |
 | `ADMIN_USER` / `ADMIN_PASSWORD` | (opcional) cria o primeiro admin quando ainda não existe `usuarios.json` no Firebase |
 
 ## Login
@@ -85,3 +87,10 @@ Cada quiz ou flashcard gerado com link fica guardado na conta, em `historico/<ha
 e remover da lista; os 5 mais recentes aparecem também na página inicial. Remover da lista não apaga o arquivo,
 para os links já enviados aos alunos continuarem a funcionar. Com a assinatura vencida, a lista fica bloqueada
 até a renovação (nada é apagado).
+
+## Integração com o Seminário Canaã
+
+`POST /integracao/seminario` (cabeçalho `X-Seminario-Token`), chamado só pelo servidor da plataforma, com `{email, nome, titulo, texto, fontes}`:
+cria ou reaproveita a conta do professor com cortesia (`cortesia: "seminario-canaa"`, sem cobrança, limite `LIMITE_CORTESIA` por dia),
+guarda o material em `seminario/<id>.json` no Firebase (vale 7 dias) e devolve `{url}`, um link de entrada que vale uma vez por 10 minutos.
+O link abre o Quizzify já logado, com o material da disciplina no formulário.
